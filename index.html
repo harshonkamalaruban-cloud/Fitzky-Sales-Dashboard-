@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Analysis Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: #1e1e2e;
+    --mint: #00e5a0;
+    --pay: #ff6b6b;
+    --accent: #7c6fff;
+    --text: #e8e8f0;
+    --muted: #6b6b85;
+    --gold: #ffd166;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,111,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,111,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  /* Header */
+  header {
+    margin-bottom: 40px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .header-left h1 {
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1.1;
+  }
+  .header-left h1 span { color: var(--mint); }
+  .header-left p {
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    margin-top: 6px;
+  }
+  .month-tabs {
+    display: flex;
+    gap: 8px;
+  }
+  .tab-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 18px;
+    border-radius: 100px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .tab-btn.active, .tab-btn:hover {
+    background: var(--mint);
+    color: #0a0a0f;
+    border-color: var(--mint);
+  }
+
+  /* KPI Cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); border-color: #2a2a3e; }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    filter: blur(30px);
+    opacity: 0.15;
+  }
+  .kpi-card.k-total::before { background: var(--accent); }
+  .kpi-card.k-mint::before { background: var(--mint); }
+  .kpi-card.k-pay::before { background: var(--pay); }
+  .kpi-card.k-txn::before { background: var(--gold); }
+  .kpi-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .kpi-value {
+    font-size: clamp(20px, 3vw, 28px);
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1;
+  }
+  .kpi-card.k-total .kpi-value { color: var(--accent); }
+  .kpi-card.k-mint .kpi-value { color: var(--mint); }
+  .kpi-card.k-pay .kpi-value { color: var(--pay); }
+  .kpi-card.k-txn .kpi-value { color: var(--gold); }
+  .kpi-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* Charts Grid */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
+
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+  .chart-card h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .chart-card .chart-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  /* Donut legend */
+  .donut-legend {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 3px;
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+  .legend-name {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .legend-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .legend-pct {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    margin-left: 12px;
+    min-width: 36px;
+    text-align: right;
+  }
+
+  /* Bar chart full width */
+  .full-row {
+    margin-bottom: 24px;
+  }
+  .full-row .chart-card { width: 100%; }
+
+  /* Gym Table */
+  .table-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+    overflow-x: auto;
+  }
+  .table-card h3 {
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .table-card .chart-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 600px;
+  }
+  thead th {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    padding: 0 12px 12px 0;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  thead th:last-child, thead th:nth-child(3), thead th:nth-child(4), thead th:nth-child(5) {
+    text-align: right;
+  }
+  tbody tr {
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    transition: background 0.15s;
+    cursor: default;
+  }
+  tbody tr:hover { background: rgba(124,111,255,0.04); }
+  tbody tr:last-child { border-bottom: none; }
+  td {
+    padding: 11px 12px 11px 0;
+    font-size: 13px;
+  }
+  td:last-child, td:nth-child(3), td:nth-child(4), td:nth-child(5) { text-align: right; }
+  .gym-name { font-weight: 700; font-size: 13px; }
+  .rank-badge {
+    display: inline-block;
+    width: 22px; height: 22px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 22px;
+    text-align: center;
+    margin-right: 8px;
+    background: var(--border);
+    color: var(--muted);
+  }
+  .rank-badge.r1 { background: var(--gold); color: #0a0a0f; }
+  .rank-badge.r2 { background: #c0c0c8; color: #0a0a0f; }
+  .rank-badge.r3 { background: #cd7f32; color: #0a0a0f; }
+
+  .mint-pill {
+    display: inline-block;
+    background: rgba(0,229,160,0.12);
+    color: var(--mint);
+    border-radius: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 2px 6px;
+    font-weight: 500;
+  }
+  .pay-pill {
+    display: inline-block;
+    background: rgba(255,107,107,0.12);
+    color: var(--pay);
+    border-radius: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 2px 6px;
+    font-weight: 500;
+    margin-left: 4px;
+  }
+
+  .bar-inline {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .bar-inline-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--mint));
+  }
+
+  .mono { font-family: 'DM Mono', monospace; }
+
+  /* Month total bar */
+  .month-bar-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .month-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px;
+    transition: border-color 0.2s;
+  }
+  .month-card:hover { border-color: var(--accent); }
+  .month-card .month-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .month-card .month-total {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+  .month-split {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .split-bar {
+    height: 6px;
+    border-radius: 3px;
+    flex: 1;
+  }
+  .mint-bar { background: var(--mint); }
+  .pay-bar { background: var(--pay); }
+  .month-split-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+  }
+  .ms-mint { color: var(--mint); }
+  .ms-pay { color: var(--pay); }
+
+  canvas { max-height: 300px; }
+
+  .section-sep {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 8px 0 24px;
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="header-left">
+      <h1>Sales <span>Analysis</span><br>Dashboard</h1>
+      <p>// Jan 2026 - Mar 2026 &nbsp;|&nbsp; MintPay vs PayHere split by gym</p>
+    </div>
+    <div class="month-tabs">
+      <button class="tab-btn active" onclick="filterMonth('all')">All</button>
+      <button class="tab-btn" onclick="filterMonth('Jan')">Jan</button>
+      <button class="tab-btn" onclick="filterMonth('Feb')">Feb</button>
+      <button class="tab-btn" onclick="filterMonth('Mar')">Mar</button>
+    </div>
+  </header>
+
+  <!-- KPI Row -->
+  <div class="kpi-grid">
+    <div class="kpi-card k-total">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value" id="kpi-total">-</div>
+      <div class="kpi-sub" id="kpi-txns">- transactions</div>
+    </div>
+    <div class="kpi-card k-mint">
+      <div class="kpi-label">MintPay Revenue</div>
+      <div class="kpi-value" id="kpi-mint">-</div>
+      <div class="kpi-sub" id="kpi-mint-pct">-% of total</div>
+    </div>
+    <div class="kpi-card k-pay">
+      <div class="kpi-label">PayHere Revenue</div>
+      <div class="kpi-value" id="kpi-pay">-</div>
+      <div class="kpi-sub" id="kpi-pay-pct">-% of total</div>
+    </div>
+    <div class="kpi-card k-txn">
+      <div class="kpi-label">Top Gym</div>
+      <div class="kpi-value" style="font-size:16px;line-height:1.3" id="kpi-topgym">-</div>
+      <div class="kpi-sub" id="kpi-topgym-val">-</div>
+    </div>
+  </div>
+
+  <!-- Month cards -->
+  <div class="month-bar-row" id="month-cards"></div>
+
+  <!-- Donut + Bar -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <h3>Payment Split</h3>
+      <div class="chart-sub">MintPay vs PayHere revenue</div>
+      <canvas id="donutChart"></canvas>
+      <div class="donut-legend" id="donutLegend"></div>
+    </div>
+    <div class="chart-card">
+      <h3>Revenue by Gym</h3>
+      <div class="chart-sub">Top gyms by total revenue (LKR)</div>
+      <canvas id="gymBar" style="max-height:300px"></canvas>
+    </div>
+  </div>
+
+  <!-- Stacked bar: mint vs pay per gym -->
+  <div class="full-row">
+    <div class="chart-card">
+      <h3>MintPay vs PayHere Split per Gym</h3>
+      <div class="chart-sub">Stacked revenue showing payment method breakdown</div>
+      <canvas id="stackedBar" style="max-height:340px"></canvas>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card">
+    <h3>Gym-wise Breakdown</h3>
+    <div class="chart-sub">All gyms sorted by total revenue</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Gym</th>
+          <th>Txns</th>
+          <th>MintPay</th>
+          <th>PayHere</th>
+          <th>Total Revenue</th>
+        </tr>
+      </thead>
+      <tbody id="gymTable"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// RAW DATA
+// ============================================================
+const rawData = [
+  // ---- JANUARY ----
+  {m:'Jan',gym:'Step Up',price:20000,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core Fitness',price:12750,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:31850,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:90118,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Jan',gym:'FITLINERS IRON EDGE VIP',price:900,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Jan',gym:'Spartans Fitness',price:18976,pm:'MINTPAY'},
+  {m:'Jan',gym:'Lucion Fitness Club',price:17100,pm:'MINTPAY'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:8999,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:41250,pm:'MINTPAY'},
+  {m:'Jan',gym:'Spartans Fitness',price:8096,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:2125,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans Fitness',price:8096,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'CS POWER FITNESS',price:4980,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:52875,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness Cube',price:10800,pm:'MINTPAY'},
+  {m:'Jan',gym:'Lucion Fitness Club',price:7200,pm:'MINTPAY'},
+  {m:'Jan',gym:'Power World Gyms',price:21160,pm:'PAYHERE'},
+  {m:'Jan',gym:'Power World Gyms',price:21160,pm:'MINTPAY'},
+  {m:'Jan',gym:'Health and Fitness',price:26100,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Jan',gym:'Pulse Fitness',price:13500,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:37700,pm:'MINTPAY'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:79900,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core Fitness',price:12750,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness First',price:68000,pm:'PAYHERE'},
+  {m:'Jan',gym:'Power World Gyms',price:21160,pm:'PAYHERE'},
+  {m:'Jan',gym:'Power World Gyms',price:21160,pm:'PAYHERE'},
+  {m:'Jan',gym:'LIFT Fitness',price:1350,pm:'PAYHERE'},
+  {m:'Jan',gym:'American Fitness',price:17100,pm:'PAYHERE'},
+  {m:'Jan',gym:'Lucion Fitness Club',price:7200,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:37800,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Lucion Fitness Club',price:17100,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans Fitness',price:10120,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:63788,pm:'PAYHERE'},
+  {m:'Jan',gym:'Lifeline Fitness',price:4800,pm:'PAYHERE'},
+  {m:'Jan',gym:'Lucion Fitness Club',price:17100,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:20000,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:21250,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness First',price:50400,pm:'MINTPAY'},
+  {m:'Jan',gym:'Spartans Fitness',price:28576,pm:'MINTPAY'},
+  {m:'Jan',gym:'Goals Gym',price:3150,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Jan',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:169200,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:21250,pm:'PAYHERE'},
+  {m:'Jan',gym:'Ndurance',price:850,pm:'PAYHERE'},
+  {m:'Jan',gym:'Ndurance',price:850,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans Fitness',price:0,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:4700,pm:'PAYHERE'},
+  {m:'Jan',gym:'Power World Gyms',price:21160,pm:'MINTPAY'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:94000,pm:'PAYHERE'},
+  {m:'Jan',gym:'Ndurance',price:16400,pm:'PAYHERE'},
+  {m:'Jan',gym:'Ndurance',price:16400,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:71910,pm:'PAYHERE'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:9899,pm:'PAYHERE'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:9899,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness Cube',price:10800,pm:'MINTPAY'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:17999,pm:'MINTPAY'},
+  {m:'Jan',gym:'Spartans Fitness',price:45856,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:169200,pm:'PAYHERE'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:9899,pm:'PAYHERE'},
+  {m:'Jan',gym:'Lucion Fitness Club',price:7200,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Jan',gym:'Step Up',price:11900,pm:'MINTPAY'},
+  {m:'Jan',gym:'Kinetix Fitness Club',price:12000,pm:'MINTPAY'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:26910,pm:'MINTPAY'},
+  {m:'Jan',gym:'Ndurance',price:16400,pm:'MINTPAY'},
+  {m:'Jan',gym:'Step Up',price:21250,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core Fitness',price:12750,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness Cube',price:10800,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness Cube',price:10800,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:50400,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core Fitness',price:12750,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:20000,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness First',price:1700,pm:'PAYHERE'},
+  {m:'Jan',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Jan',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Jan',gym:'LIFT Fitness',price:16200,pm:'MINTPAY'},
+  {m:'Jan',gym:'LIFT Fitness',price:63000,pm:'MINTPAY'},
+  {m:'Jan',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Jan',gym:'Lucion Fitness Club',price:6300,pm:'PAYHERE'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:25919,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness First',price:41250,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:63920,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Jan',gym:'Power World Gyms',price:21160,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:71910,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:53910,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core Fitness',price:12750,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:50400,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness Cube',price:10800,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:31500,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans Fitness',price:10120,pm:'PAYHERE'},
+  {m:'Jan',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Jan',gym:'Pulse Fitness',price:13500,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness Cube',price:5400,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:18000,pm:'MINTPAY'},
+  {m:'Jan',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness First',price:54150,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Flex House',price:9000,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:41600,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans Fitness',price:1500,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:12750,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:12750,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:47920,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:26910,pm:'MINTPAY'},
+  {m:'Jan',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Jan',gym:'LIFT Fitness',price:54000,pm:'MINTPAY'},
+  {m:'Jan',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:8999,pm:'PAYHERE'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:25919,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core Fitness',price:12750,pm:'MINTPAY'},
+  {m:'Jan',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core Fitness',price:12750,pm:'MINTPAY'},
+  {m:'Jan',gym:'Spartans Fitness',price:18976,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans Fitness',price:18976,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:2125,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:54150,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:26910,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core Fitness',price:12750,pm:'MINTPAY'},
+  {m:'Jan',gym:'Step Up',price:5100,pm:'MINTPAY'},
+  {m:'Jan',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Jan',gym:'Step Up',price:31500,pm:'PAYHERE'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:19799,pm:'MINTPAY'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:105750,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:32000,pm:'PAYHERE'},
+  {m:'Jan',gym:'Lucion Fitness Club',price:6300,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:60480,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans Fitness',price:23720,pm:'PAYHERE'},
+  {m:'Jan',gym:'Marine Fitness',price:40000,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans Fitness',price:18976,pm:'MINTPAY'},
+  {m:'Jan',gym:'Marine Fitness',price:28000,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:36900,pm:'MINTPAY'},
+  {m:'Jan',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core Fitness',price:12750,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Jan',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:31500,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Jan',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Jan',gym:'LEAP YARD',price:18900,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:79500,pm:'PAYHERE'},
+  {m:'Jan',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'PAYHERE'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:46799,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Lucion Fitness Club',price:17100,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans',price:17860,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness First',price:41250,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness First',price:4999,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:26910,pm:'MINTPAY'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:17999,pm:'MINTPAY'},
+  {m:'Jan',gym:'CS POWER FITNESS',price:10800,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:41250,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:29750,pm:'MINTPAY'},
+  {m:'Jan',gym:'Step Up',price:31500,pm:'PAYHERE'},
+  {m:'Jan',gym:'Marine Fitness',price:20000,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness Kingdom',price:25500,pm:'PAYHERE'},
+  {m:'Jan',gym:'Spartans Fitness',price:28576,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness First',price:54150,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:41250,pm:'MINTPAY'},
+  {m:'Jan',gym:'LIFT Fitness',price:49500,pm:'PAYHERE'},
+  {m:'Jan',gym:'BEAST NATION FITNESS',price:46799,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:37800,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core Fitness',price:37200,pm:'PAYHERE'},
+  {m:'Jan',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Jan',gym:'Step Up',price:20000,pm:'PAYHERE'},
+  {m:'Jan',gym:'Fitness Kingdom',price:7650,pm:'PAYHERE'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:105750,pm:'MINTPAY'},
+  {m:'Jan',gym:'Health and Fitness',price:14850,pm:'MINTPAY'},
+  {m:'Jan',gym:'Zimantra Leisure Center',price:94000,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:41250,pm:'MINTPAY'},
+  {m:'Jan',gym:'Pulse Fitness',price:5400,pm:'MINTPAY'},
+  {m:'Jan',gym:'Marine Fitness',price:20000,pm:'MINTPAY'},
+  {m:'Jan',gym:'Tranzformers',price:70200,pm:'MINTPAY'},
+  {m:'Jan',gym:'Fitness First',price:108800,pm:'MINTPAY'},
+  // ---- FEBRUARY ----
+  {m:'Feb',gym:'BEAST NATION FITNESS',price:19799,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Flex House',price:9000,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Feb',gym:'Fitness First',price:41600,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Feb',gym:'Power World Gyms',price:21160,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:21250,pm:'PAYHERE'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:31500,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:31500,pm:'PAYHERE'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core Fitness',price:12750,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:20000,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:37800,pm:'PAYHERE'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Feb',gym:'Pulse Fitness',price:5400,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:21250,pm:'PAYHERE'},
+  {m:'Feb',gym:'Marine Fitness',price:40000,pm:'MINTPAY'},
+  {m:'Feb',gym:'Marine Fitness',price:20000,pm:'MINTPAY'},
+  {m:'Feb',gym:'Tranzformers',price:70200,pm:'MINTPAY'},
+  {m:'Feb',gym:'BEAST NATION FITNESS',price:19799,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:37800,pm:'PAYHERE'},
+  {m:'Feb',gym:'Spartans Fitness',price:35720,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:11900,pm:'MINTPAY'},
+  {m:'Feb',gym:'Fitness First',price:54150,pm:'PAYHERE'},
+  {m:'Feb',gym:'Lucion Fitness Club',price:7200,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:26910,pm:'MINTPAY'},
+  {m:'Feb',gym:'Spartans Fitness',price:23720,pm:'PAYHERE'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:52875,pm:'PAYHERE'},
+  {m:'Feb',gym:'Fitness First',price:50400,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Feb',gym:'Ndurance',price:16400,pm:'PAYHERE'},
+  {m:'Feb',gym:'Lucion Fitness Club',price:7200,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:4700,pm:'PAYHERE'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Feb',gym:'BEAST NATION FITNESS',price:9899,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Feb',gym:'Lucion Fitness Club',price:17100,pm:'MINTPAY'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Feb',gym:'BEAST NATION FITNESS',price:9899,pm:'PAYHERE'},
+  {m:'Feb',gym:'BEAST NATION FITNESS',price:9899,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'Spartans Fitness',price:10120,pm:'PAYHERE'},
+  {m:'Feb',gym:'BEAST NATION FITNESS',price:33999,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Feb',gym:'Fitness Cube',price:10800,pm:'MINTPAY'},
+  {m:'Feb',gym:'FITLINERS IRON EDGE VIP',price:63000,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'FITLINERS IRON EDGE VIP',price:3150,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:20000,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:20000,pm:'PAYHERE'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Feb',gym:'Power World Gyms',price:51520,pm:'MINTPAY'},
+  {m:'Feb',gym:'FITLINERS IRON EDGE VIP',price:36000,pm:'MINTPAY'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:169200,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Feb',gym:'Fitness First',price:10120,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Feb',gym:'Lucion Fitness Club',price:17100,pm:'PAYHERE'},
+  {m:'Feb',gym:'BEAST NATION FITNESS',price:9899,pm:'PAYHERE'},
+  {m:'Feb',gym:'BEAST NATION FITNESS',price:8999,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:23920,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Feb',gym:'Spartans Fitness',price:23720,pm:'MINTPAY'},
+  {m:'Feb',gym:'Power World Gyms',price:21160,pm:'MINTPAY'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:53910,pm:'MINTPAY'},
+  {m:'Feb',gym:'Fitness Cube',price:10800,pm:'MINTPAY'},
+  {m:'Feb',gym:'Lucion Fitness Club',price:7200,pm:'MINTPAY'},
+  {m:'Feb',gym:'FITLINERS IRON EDGE VIP',price:3150,pm:'MINTPAY'},
+  {m:'Feb',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'MINTPAY'},
+  {m:'Feb',gym:'Lucion Fitness Club',price:7200,pm:'MINTPAY'},
+  {m:'Feb',gym:'Lucion Fitness Club',price:7200,pm:'PAYHERE'},
+  {m:'Feb',gym:'Fitness Kingdom',price:34200,pm:'PAYHERE'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Feb',gym:'Kinetix Fitness Club',price:12000,pm:'MINTPAY'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Feb',gym:'Oxygen Fitness Centre',price:11700,pm:'MINTPAY'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:26910,pm:'PAYHERE'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:105750,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:25500,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:53910,pm:'PAYHERE'},
+  {m:'Feb',gym:'Oxygen Fitness Centre',price:11700,pm:'PAYHERE'},
+  {m:'Feb',gym:'LIFT Fitness',price:16200,pm:'PAYHERE'},
+  {m:'Feb',gym:'Fitness Cube',price:10800,pm:'PAYHERE'},
+  {m:'Feb',gym:'LIFT Fitness',price:1350,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:21250,pm:'PAYHERE'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:53910,pm:'PAYHERE'},
+  {m:'Feb',gym:'Spartans Fitness',price:18120,pm:'MINTPAY'},
+  {m:'Feb',gym:'Health and Fitness',price:14850,pm:'MINTPAY'},
+  {m:'Feb',gym:'LIFT Fitness',price:16200,pm:'MINTPAY'},
+  {m:'Feb',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'Fitness First',price:18000,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'Pulse Fitness',price:13500,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Flex House',price:9000,pm:'MINTPAY'},
+  {m:'Feb',gym:'Pulse Fitness',price:13500,pm:'MINTPAY'},
+  {m:'Feb',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Feb',gym:'BEAST NATION FITNESS',price:17999,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Feb',gym:'Zimantra Leisure Center',price:63920,pm:'MINTPAY'},
+  {m:'Feb',gym:'Spartans Fitness',price:14288,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Feb',gym:'Spartans Fitness',price:28576,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Feb',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Feb',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Feb',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Feb',gym:'Spartans Fitness',price:17860,pm:'PAYHERE'},
+  // ---- MARCH ----
+  {m:'Mar',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness First',price:44000,pm:'PAYHERE'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:26910,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:17999,pm:'MINTPAY'},
+  {m:'Mar',gym:'Oxygen Fitness Centre',price:7920,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:11900,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:11900,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:19140,pm:'MINTPAY'},
+  {m:'Mar',gym:'Fitness First',price:89100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Fitness First',price:44250,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:9899,pm:'PAYHERE'},
+  {m:'Mar',gym:'Ndurance',price:16400,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Flex House',price:9000,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Flex House',price:9000,pm:'MINTPAY'},
+  {m:'Mar',gym:'Power World Gyms',price:21160,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Mar',gym:'Ndurance',price:16400,pm:'MINTPAY'},
+  {m:'Mar',gym:'Spartans Fitness',price:45856,pm:'PAYHERE'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:105750,pm:'PAYHERE'},
+  {m:'Mar',gym:'LIFT Fitness',price:27000,pm:'PAYHERE'},
+  {m:'Mar',gym:'Pulse Fitness',price:13500,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core Fitness',price:37200,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Mar',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:68040,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:37800,pm:'MINTPAY'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:8999,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness Kingdom',price:25500,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness Kingdom',price:6800,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:169200,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:19140,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Mar',gym:'Lucion Fitness Club',price:7200,pm:'PAYHERE'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:19799,pm:'MINTPAY'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:26910,pm:'MINTPAY'},
+  {m:'Mar',gym:'Lifeline Fitness',price:4800,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Lucion Fitness Club',price:17100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Mar',gym:'Spartans Fitness',price:94988,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Mar',gym:'Ndurance',price:16400,pm:'MINTPAY'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'MINTPAY'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:63920,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'MINTPAY'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:19799,pm:'PAYHERE'},
+  {m:'Mar',gym:'Pulse Fitness',price:5400,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:31500,pm:'MINTPAY'},
+  {m:'Mar',gym:'Oxygen Fitness Centre',price:4500,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:3325,pm:'PAYHERE'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:30599,pm:'MINTPAY'},
+  {m:'Mar',gym:'Fitness First',price:21250,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Mar',gym:'Spartans Fitness',price:10120,pm:'PAYHERE'},
+  {m:'Mar',gym:'Doctor Performance',price:13500,pm:'PAYHERE'},
+  {m:'Mar',gym:'Lucion Fitness Club',price:17100,pm:'PAYHERE'},
+  {m:'Mar',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'PAYHERE'},
+  {m:'Mar',gym:'Spartans Fitness',price:35720,pm:'PAYHERE'},
+  {m:'Mar',gym:'Ndurance',price:16400,pm:'PAYHERE'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:33999,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Gym Panadura',price:4463,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:55249,pm:'PAYHERE'},
+  {m:'Mar',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness First',price:114000,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness First',price:21250,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness First',price:58900,pm:'MINTPAY'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:86256,pm:'MINTPAY'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:19799,pm:'MINTPAY'},
+  {m:'Mar',gym:'Fitness Kingdom',price:7650,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:12750,pm:'MINTPAY'},
+  {m:'Mar',gym:'Fitness ID',price:3375,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:11900,pm:'MINTPAY'},
+  {m:'Mar',gym:'Lucion Fitness Club',price:17100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Mar',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Mar',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'MINTPAY'},
+  {m:'Mar',gym:'FITLINERS IRON EDGE VIP',price:3150,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:11900,pm:'PAYHERE'},
+  {m:'Mar',gym:'Power World Gyms',price:21160,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:26910,pm:'PAYHERE'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:105750,pm:'PAYHERE'},
+  {m:'Mar',gym:'Spartans Fitness',price:35720,pm:'PAYHERE'},
+  {m:'Mar',gym:'Spartans Fitness',price:23720,pm:'PAYHERE'},
+  {m:'Mar',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:20000,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness Cube',price:10800,pm:'PAYHERE'},
+  {m:'Mar',gym:'Lucion Fitness Club',price:17100,pm:'PAYHERE'},
+  {m:'Mar',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness Kingdom',price:29750,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:31500,pm:'PAYHERE'},
+  {m:'Mar',gym:'Spartans Fitness',price:10120,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Core 2.0',price:7088,pm:'PAYHERE'},
+  {m:'Mar',gym:'Doctor Performance',price:13500,pm:'PAYHERE'},
+  {m:'Mar',gym:'Spartans Fitness',price:35720,pm:'PAYHERE'},
+  {m:'Mar',gym:'Ndurance',price:16400,pm:'PAYHERE'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:33999,pm:'PAYHERE'},
+  {m:'Mar',gym:'The Gym Panadura',price:4463,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:6375,pm:'PAYHERE'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:55249,pm:'PAYHERE'},
+  {m:'Mar',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness First',price:114000,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness First',price:21250,pm:'PAYHERE'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'PAYHERE'},
+  {m:'Mar',gym:'Fitness First',price:58900,pm:'MINTPAY'},
+  {m:'Mar',gym:'Zimantra Leisure Center',price:86256,pm:'MINTPAY'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:19799,pm:'MINTPAY'},
+  {m:'Mar',gym:'Fitness Kingdom',price:7650,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:12750,pm:'MINTPAY'},
+  {m:'Mar',gym:'Fitness ID',price:3375,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:11900,pm:'MINTPAY'},
+  {m:'Mar',gym:'Lucion Fitness Club',price:17100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:5100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Mar',gym:'Power World Gyms',price:25760,pm:'MINTPAY'},
+  {m:'Mar',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'MINTPAY'},
+  {m:'Mar',gym:'Kinetix Fitness Club',price:12000,pm:'MINTPAY'},
+  {m:'Mar',gym:'BEAST NATION FITNESS',price:30599,pm:'MINTPAY'},
+  {m:'Mar',gym:'FITLINERS IRON EDGE VIP',price:5400,pm:'MINTPAY'},
+  {m:'Mar',gym:'Fitness Kingdom',price:29750,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:31500,pm:'MINTPAY'},
+  {m:'Mar',gym:'Tranzformers',price:44100,pm:'MINTPAY'},
+  {m:'Mar',gym:'Step Up',price:11900,pm:'MINTPAY'},
+];
+
+// ============================================================
+// COMPUTE
+// ============================================================
+let currentMonth = 'all';
+let donutChart, gymBarChart, stackedBarChart;
+
+function fmt(n) {
+  return 'LKR ' + Math.round(n).toLocaleString('en-US');
+}
+function fmtShort(n) {
+  if(n>=1000000) return 'LKR '+(n/1000000).toFixed(2)+'M';
+  if(n>=1000) return 'LKR '+(n/1000).toFixed(0)+'K';
+  return 'LKR '+Math.round(n);
+}
+
+function getFiltered(month) {
+  if(month==='all') return rawData;
+  return rawData.filter(d=>d.m===month);
+}
+
+function computeStats(data) {
+  let total=0, mint=0, pay=0, txns=data.length;
+  const gymMap = {};
+
+  data.forEach(d => {
+    const p = d.price || 0;
+    total += p;
+    if(d.pm==='MINTPAY') mint += p;
+    else if(d.pm==='PAYHERE') pay += p;
+
+    const g = d.gym || 'Unknown';
+    if(!gymMap[g]) gymMap[g]={name:g,total:0,mint:0,pay:0,txns:0};
+    gymMap[g].total += p;
+    gymMap[g].txns++;
+    if(d.pm==='MINTPAY') gymMap[g].mint += p;
+    else if(d.pm==='PAYHERE') gymMap[g].pay += p;
+  });
+
+  const gyms = Object.values(gymMap).sort((a,b)=>b.total-a.total);
+  return {total, mint, pay, txns, gyms};
+}
+
+function computeMonthStats() {
+  return ['Jan','Feb','Mar'].map(m => {
+    const d = getFiltered(m);
+    return {m, ...computeStats(d)};
+  });
+}
+
+function renderMonthCards(monthStats) {
+  const el = document.getElementById('month-cards');
+  el.innerHTML = monthStats.map(ms => {
+    const mintPct = ms.total ? (ms.mint/ms.total*100).toFixed(0) : 0;
+    const payPct = ms.total ? (ms.pay/ms.total*100).toFixed(0) : 0;
+    return `<div class="month-card">
+      <div class="month-label">${ms.m} 2026</div>
+      <div class="month-total">${fmtShort(ms.total)}</div>
+      <div class="month-split">
+        <div class="split-bar mint-bar" style="flex:${mintPct}"></div>
+        <div class="split-bar pay-bar" style="flex:${payPct}"></div>
+      </div>
+      <div class="month-split-labels">
+        <span class="ms-mint">Mint ${mintPct}%</span>
+        <span class="ms-pay">Pay ${payPct}%</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateKPIs(stats) {
+  document.getElementById('kpi-total').textContent = fmtShort(stats.total);
+  document.getElementById('kpi-txns').textContent = stats.txns + ' transactions';
+  document.getElementById('kpi-mint').textContent = fmtShort(stats.mint);
+  const mp = stats.total ? (stats.mint/stats.total*100).toFixed(1) : 0;
+  document.getElementById('kpi-mint-pct').textContent = mp + '% of total';
+  document.getElementById('kpi-pay').textContent = fmtShort(stats.pay);
+  const pp = stats.total ? (stats.pay/stats.total*100).toFixed(1) : 0;
+  document.getElementById('kpi-pay-pct').textContent = pp + '% of total';
+  if(stats.gyms.length>0) {
+    document.getElementById('kpi-topgym').textContent = stats.gyms[0].name;
+    document.getElementById('kpi-topgym-val').textContent = fmtShort(stats.gyms[0].total);
+  }
+}
+
+function updateDonut(stats) {
+  const ctx = document.getElementById('donutChart').getContext('2d');
+  if(donutChart) donutChart.destroy();
+  donutChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['MintPay','PayHere','Other'],
+      datasets: [{
+        data: [stats.mint, stats.pay, Math.max(0, stats.total-stats.mint-stats.pay)],
+        backgroundColor: ['#00e5a0','#ff6b6b','#7c6fff'],
+        borderColor: '#16161f',
+        borderWidth: 3,
+        hoverOffset: 8
+      }]
+    },
+    options: {
+      cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e1e2e',
+          titleColor: '#e8e8f0',
+          bodyColor: '#6b6b85',
+          borderColor: '#2a2a3e',
+          borderWidth: 1,
+          callbacks: {
+            label: ctx => ' ' + fmtShort(ctx.parsed)
+          }
+        }
+      }
+    }
+  });
+  // Legend
+  const items = [
+    {color:'#00e5a0', label:'MintPay', val:stats.mint},
+    {color:'#ff6b6b', label:'PayHere', val:stats.pay},
+  ];
+  document.getElementById('donutLegend').innerHTML = items.map(i => {
+    const pct = stats.total ? (i.val/stats.total*100).toFixed(1) : '0';
+    return `<div class="legend-item">
+      <div class="legend-name"><div class="legend-dot" style="background:${i.color}"></div>${i.label}</div>
+      <div class="legend-val">${fmtShort(i.val)}</div>
+      <div class="legend-pct" style="color:${i.color}">${pct}%</div>
+    </div>`;
+  }).join('');
+}
+
+function updateGymBar(stats) {
+  const top = stats.gyms.slice(0,12);
+  const ctx = document.getElementById('gymBar').getContext('2d');
+  if(gymBarChart) gymBarChart.destroy();
+  gymBarChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: top.map(g => g.name.length>14 ? g.name.substring(0,14)+'...' : g.name),
+      datasets: [{
+        data: top.map(g => g.total),
+        backgroundColor: top.map((g,i) => {
+          const alpha = 1 - i*0.06;
+          return `rgba(124,111,255,${alpha})`;
+        }),
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e1e2e',
+          titleColor: '#e8e8f0',
+          bodyColor: '#6b6b85',
+          borderColor: '#2a2a3e',
+          borderWidth: 1,
+          callbacks: { label: ctx => ' ' + fmtShort(ctx.parsed.x) }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#6b6b85', font: { family: 'DM Mono', size: 10 },
+            callback: v => fmtShort(v) }
+        },
+        y: {
+          grid: { display: false },
+          ticks: { color: '#e8e8f0', font: { family: 'Syne', size: 11, weight: '600' } }
+        }
+      }
+    }
+  });
+}
+
+function updateStackedBar(stats) {
+  const top = stats.gyms.slice(0,12);
+  const ctx = document.getElementById('stackedBar').getContext('2d');
+  if(stackedBarChart) stackedBarChart.destroy();
+  stackedBarChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: top.map(g => g.name.length>16 ? g.name.substring(0,16)+'...' : g.name),
+      datasets: [
+        {
+          label: 'MintPay',
+          data: top.map(g => g.mint),
+          backgroundColor: 'rgba(0,229,160,0.75)',
+          borderRadius: 4,
+          borderSkipped: false,
+          stack: 'a'
+        },
+        {
+          label: 'PayHere',
+          data: top.map(g => g.pay),
+          backgroundColor: 'rgba(255,107,107,0.75)',
+          borderRadius: 4,
+          borderSkipped: false,
+          stack: 'a'
+        }
+      ]
+    },
+    options: {
+      plugins: {
+        legend: {
+          labels: {
+            color: '#e8e8f0',
+            font: { family: 'DM Mono', size: 11 },
+            boxWidth: 12, boxHeight: 12
+          }
+        },
+        tooltip: {
+          backgroundColor: '#1e1e2e',
+          titleColor: '#e8e8f0',
+          bodyColor: '#6b6b85',
+          borderColor: '#2a2a3e',
+          borderWidth: 1,
+          callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + fmtShort(ctx.parsed.y) }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          grid: { display: false },
+          ticks: { color: '#e8e8f0', font: { family: 'Syne', size: 10, weight: '700' },
+            maxRotation: 30 }
+        },
+        y: {
+          stacked: true,
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#6b6b85', font: { family: 'DM Mono', size: 10 },
+            callback: v => fmtShort(v) }
+        }
+      }
+    }
+  });
+}
+
+function updateTable(stats) {
+  const tbody = document.getElementById('gymTable');
+  tbody.innerHTML = stats.gyms.map((g,i) => {
+    const rankClass = i===0?'r1':i===1?'r2':i===2?'r3':'';
+    const pct = stats.total ? (g.total/stats.total*100).toFixed(1) : '0';
+    const barW = stats.gyms[0].total ? (g.total/stats.gyms[0].total*100).toFixed(1) : 0;
+    return `<tr>
+      <td>
+        <span class="rank-badge ${rankClass}">${i+1}</span>
+        <span class="gym-name">${g.name}</span>
+        <div class="bar-inline">
+          <div class="bar-inline-fill" style="width:${barW}%"></div>
+        </div>
+      </td>
+      <td class="mono" style="color:var(--muted)">${g.txns}</td>
+      <td><span class="mint-pill">${fmtShort(g.mint)}</span></td>
+      <td><span class="pay-pill">${fmtShort(g.pay)}</span></td>
+      <td style="font-weight:700;color:var(--accent)" class="mono">${fmtShort(g.total)}<br><span style="color:var(--muted);font-size:10px">${pct}%</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function render(month) {
+  const data = getFiltered(month);
+  const stats = computeStats(data);
+  updateKPIs(stats);
+  updateDonut(stats);
+  updateGymBar(stats);
+  updateStackedBar(stats);
+  updateTable(stats);
+}
+
+function filterMonth(m) {
+  currentMonth = m;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  render(m);
+}
+
+// Init
+Chart.defaults.color = '#6b6b85';
+const monthStats = computeMonthStats();
+renderMonthCards(monthStats);
+render('all');
+</script>
+</body>
+</html>
